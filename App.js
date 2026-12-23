@@ -10,6 +10,7 @@ import { DefaultTheme} from 'react-native-paper';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator, TransitionPreset, CardStyleInterpolators } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from '@expo-google-fonts/newsreader/useFonts';
 import { Octicons } from '@expo/vector-icons';
 import { Newsreader_400Regular, Newsreader_500Medium, Newsreader_600SemiBold, Newsreader_400Regular_Italic, Newsreader_600SemiBold_Italic } from '@expo-google-fonts/newsreader';
@@ -24,6 +25,7 @@ import AudioPlayer from './screens/LettoreAudio';
 import Raccolte from './screens/raccolte';
 import Cantico from './screens/cantico';
 import PdfViewer from './screens/canticiInni';
+import { CanticoZoomProvider } from './components/CanticoZoom';
 import { Entypo } from '@expo/vector-icons'; 
 import { FontAwesome } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -134,7 +136,10 @@ const screenTabOpt = {
 
   return (
     <PaperProvider>
-   <Tab.Navigator screenOptions={screenTabOpt}>
+   <Tab.Navigator
+     screenOptions={screenTabOpt}
+     safeAreaInsets={Platform.OS === 'android' ? { bottom: 0 } : undefined}
+   >
         <Tab.Screen name="Home" component={HomeStack} options={{
           tabBarIcon: ({ focused }) => {
             return (
@@ -211,15 +216,35 @@ export default function App() {
           return null; // Attendere il caricamento dei font
         }
 
-  return (
+  const content = (
     <>
-    <NavigationContainer  >
-    <TabNavigator />
-    </NavigationContainer>
+    <CanticoZoomProvider>
+      <NavigationContainer>
+        <TabNavigator />
+      </NavigationContainer>
+    </CanticoZoomProvider>
     <StatusBar style="dark" backgroundColor="transparent" translucent />
   </>
   );
+
+  if (Platform.OS === 'android') {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView edges={['bottom']} style={styles.androidContent}>
+          {content}
+        </SafeAreaView>
+      </SafeAreaProvider>
+    );
+  }
+
+  return content;
 }
 
+const styles = StyleSheet.create({
+  androidContent: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+});
 
 

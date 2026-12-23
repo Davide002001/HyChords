@@ -1,5 +1,6 @@
-import React, { useRef, useCallback } from "react";
-import { StyleSheet, View, Text, TouchableOpacity, TouchableWithoutFeedback, ScrollView, Image, Linking, Button } from "react-native";
+import React, { useRef, useCallback, useContext } from "react";
+import { StyleSheet, View, Text, TouchableOpacity, TouchableWithoutFeedback, ScrollView, Image, Linking, Button, Dimensions, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RewardedInterstitialAd, RewardedAdEventType, AdEventType, InterstitialAd, TestIds, } from 'react-native-google-mobile-ads';
 import Animated  from "react-native-reanimated";
 import * as Animatable from 'react-native-animatable';
@@ -22,10 +23,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { AntDesign } from '@expo/vector-icons';
 import DropDownPicker from "react-native-dropdown-picker";
 import CanticiAgg from "../components/canticiAgg";
+import { CanticoZoomContext, DEFAULT_TEXT_ZOOM, MIN_TEXT_ZOOM, MAX_TEXT_ZOOM } from "../components/CanticoZoom";
 
 
 const colorIconBottom = "#04457E"
 const primary = "#04457E"
+
+const WIDE_DISPLAY_MIN_SIZE = 500;
+const WIDE_DISPLAY_MAX_ASPECT_RATIO = 1.45;
+const MIN_WIDTH_FOR_HEADER_ZOOM = 510;
+const CAMERA_CLEARANCE = 48;
 
 const adUnitId = __DEV__ ? TestIds.INTERSTITIAL : 'ca-app-pub-8550341729584646/3475759278';
 
@@ -34,6 +41,39 @@ const interstitial = InterstitialAd.createForAdRequest(adUnitId, {
 });
 
 export default function Cantico(props) {
+
+  const { width, height } = useWindowDimensions();
+  const screen = Dimensions.get("screen");
+  const insets = useSafeAreaInsets();
+  const { zoom, loaded: zoomLoaded, adjustZoom } = useContext(CanticoZoomContext);
+  const [textHeight, setTextHeight] = useState(0);
+  const shortScreenSide = Math.min(screen.width, screen.height);
+  const screenAspectRatio = Math.max(screen.width, screen.height) / shortScreenSide;
+  const isInnerDisplay = shortScreenSide >= WIDE_DISPLAY_MIN_SIZE
+    && screenAspectRatio <= WIDE_DISPLAY_MAX_ASPECT_RATIO;
+  const isWideDisplay = isInnerDisplay && Math.min(width, height) >= WIDE_DISPLAY_MIN_SIZE;
+  const display = isInnerDisplay ? "open" : "closed";
+  const zoomInHeader = width >= MIN_WIDTH_FOR_HEADER_ZOOM;
+  const zoomPercent = zoom[display];
+  const canZoomOut = zoomLoaded && zoomPercent > MIN_TEXT_ZOOM;
+  const canZoomIn = zoomLoaded && zoomPercent < MAX_TEXT_ZOOM;
+  const leftPadding = isWideDisplay ? Math.max(CAMERA_CLEARANCE, insets.left) : 0;
+  const readingWidth = width - leftPadding;
+  const baseTextScale = DEFAULT_TEXT_ZOOM[display] / 100;
+  const textScale = zoomPercent / 100;
+  const textWidth = readingWidth / Math.min(textScale, baseTextScale);
+  const scrollHorizontally = textScale > baseTextScale;
+  const scaledTextWidth = scrollHorizontally ? textWidth * textScale : readingWidth;
+  const extraTextHeight = textHeight * (textScale - 1);
+  const textTransform = {
+    width: textWidth,
+    marginBottom: extraTextHeight,
+    transform: [
+      { translateX: (scaledTextWidth - textWidth) / 2 },
+      { translateY: extraTextHeight / 2 },
+      { scale: textScale },
+    ],
+  };
 
   const [interstitialLoaded, setInterstitialLoaded] = useState(false);
 
@@ -1195,6 +1235,31 @@ const handlePlayView = async () => {
   setIsDropdownMenuSound(false)
 };
 
+    const zoomControls = (
+      <View style={styles.textZoomControls}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Riduci la dimensione del testo"
+          disabled={!canZoomOut}
+          onPress={() => adjustZoom(display, -1)}
+          style={[styles.textZoomButton, !canZoomOut && styles.textZoomDisabled]}
+        >
+          <Feather name="minus" size={22} color={primary} />
+        </TouchableOpacity>
+        <Text style={styles.textZoomValue} accessibilityLabel={`Zoom del testo ${zoomPercent}%`}>
+          {zoomPercent}%
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Aumenta la dimensione del testo"
+          disabled={!canZoomIn}
+          onPress={() => adjustZoom(display, 1)}
+          style={[styles.textZoomButton, !canZoomIn && styles.textZoomDisabled]}
+        >
+          <Feather name="plus" size={22} color={primary} />
+        </TouchableOpacity>
+      </View>
+    );
 
     return (
         <>
@@ -1211,7 +1276,7 @@ const handlePlayView = async () => {
                 </View>
 
                 <View style={styles.centerColumn}>
-
+                  {zoomInHeader && zoomControls}
                 </View>
                         
                 <View style={styles.rightColumn}>
@@ -1417,42 +1482,57 @@ const handlePlayView = async () => {
 
             </View>
             
+    {!zoomInHeader && <View style={styles.textZoomRow}>{zoomControls}</View>}
+
  {/*********************CANTICI********************************************************* */}       
-    <View style={{flex:1, marginTop: 0, }}>
+    <View style={{ flex: 1, paddingLeft: leftPadding }}>
         <ScrollView  style={{ height: "100%", marginTop : 5}}>
-        <View style={{ minHeight: '100%', paddingBottom: 10, }}>
-        <TouchableWithoutFeedback onPress={() => {closeDropdown()}} >
-
-        <Animated.View  
-        //entering={FadeInLeft.duration(500).delay(100)}
-         ref={viewToSnapshotRef} style={globalStyles.contCanticoScroll}> 
-
-        <Text   style={globalStyles.titleCantico}> {props.route.params.num}. {props.route.params.titolo} </Text>
-
-          <CanticiAgg
-          titolo={props.route.params.titolo} 
-          accordiStru={accordiStru}
-          c={c}
-          cDiesis={cDiesis}
-          dBemolle={dBemolle}
-          d={d}
-          dDiesis={dDiesis}
-          eBemolle={eBemolle}
-          e={e}
-          f={f}
-          fDiesis={fDiesis}
-          gBemolle={gBemolle}
-          g={g}
-          gDiesis={gDiesis}
-          aBemolle={aBemolle}
-          a={a}
-          aDiesis={aDiesis}
-          bBemolle={bBemolle}
-          b={b}
-        />
-            
+        <View style={{ minHeight: '100%', paddingBottom: isWideDisplay ? 0 : 10 }}>
+          <ScrollView
+            horizontal
+            scrollEnabled={scrollHorizontally}
+            style={styles.textReader}
+          >
+            <Animated.View
+              ref={viewToSnapshotRef}
+              collapsable={false}
+              style={[
+                globalStyles.contCanticoScroll,
+                { flex: 0, width: scaledTextWidth },
+              ]}
+            >
+              {/* Transforms keep lyrics and chords aligned. Reserve the scaled space for scrolling and sharing. */}
+              <TouchableWithoutFeedback onPress={closeDropdown}>
+                <View
+                  onLayout={event => setTextHeight(event.nativeEvent.layout.height)}
+                  style={textTransform}
+                >
+                  <Text style={globalStyles.titleCantico}> {props.route.params.num}. {props.route.params.titolo} </Text>
+                  <CanticiAgg
+                    titolo={props.route.params.titolo}
+                    accordiStru={accordiStru}
+                    c={c}
+                    cDiesis={cDiesis}
+                    dBemolle={dBemolle}
+                    d={d}
+                    dDiesis={dDiesis}
+                    eBemolle={eBemolle}
+                    e={e}
+                    f={f}
+                    fDiesis={fDiesis}
+                    gBemolle={gBemolle}
+                    g={g}
+                    gDiesis={gDiesis}
+                    aBemolle={aBemolle}
+                    a={a}
+                    aDiesis={aDiesis}
+                    bBemolle={bBemolle}
+                    b={b}
+                  />
+                </View>
+              </TouchableWithoutFeedback>
             </Animated.View>
-        </TouchableWithoutFeedback>
+          </ScrollView>
         </View>
         {playView && <View style={{ marginTop: 70 }}></View>}
         {playViewYT && <View style={{ marginTop: 170 }}></View>}
@@ -1594,6 +1674,31 @@ const handlePlayView = async () => {
 }
 
 const styles = StyleSheet.create({
+    textZoomControls: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    textZoomRow: {
+      alignItems: "flex-end",
+      paddingHorizontal: 15,
+    },
+    textZoomValue: {
+      minWidth: 40,
+      color: primary,
+      textAlign: "center",
+    },
+    textZoomButton: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    textZoomDisabled: {
+      opacity: 0.35,
+    },
+    textReader: {
+      flexGrow: 0,
+    },
     leftColumn: {
       flex: 1, 
       alignItems: 'flex-start', // Allineamento orizzontale a sinistra

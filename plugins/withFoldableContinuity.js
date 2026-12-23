@@ -1,0 +1,15 @@
+const { AndroidConfig, withAndroidManifest } = require("expo/config-plugins");
+
+module.exports = function withFoldableContinuity(config) {
+  return withAndroidManifest(config, config => {
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(config.modResults);
+    const changes = new Set((activity.$["android:configChanges"] ?? "").split("|").filter(Boolean));
+
+    for (const change of ["orientation", "screenSize", "smallestScreenSize", "screenLayout", "density"]) {
+      changes.add(change);
+    }
+
+    activity.$["android:configChanges"] = [...changes].join("|");
+    return config;
+  });
+};
