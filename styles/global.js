@@ -53,6 +53,7 @@ export const globalStyles = StyleSheet.create({
     righeCantico: {
         position: "relative",
         flexDirection:  "row",
+        flexWrap: "wrap",
         margin: 0,
         marginBottom: -5,
         padding: 0,

@@ -23,7 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AntDesign } from '@expo/vector-icons';
 import DropDownPicker from "react-native-dropdown-picker";
 import CanticiAgg from "../components/canticiAgg";
-import { CanticoZoomContext, DEFAULT_TEXT_ZOOM, MIN_TEXT_ZOOM, MAX_TEXT_ZOOM } from "../components/CanticoZoom";
+import { CanticoZoomContext, MIN_TEXT_ZOOM, MAX_TEXT_ZOOM } from "../components/CanticoZoom";
 
 
 const colorIconBottom = "#04457E"
@@ -58,18 +58,16 @@ export default function Cantico(props) {
   const canZoomOut = zoomLoaded && zoomPercent > MIN_TEXT_ZOOM;
   const canZoomIn = zoomLoaded && zoomPercent < MAX_TEXT_ZOOM;
   const leftPadding = isWideDisplay ? Math.max(CAMERA_CLEARANCE, insets.left) : 0;
-  const readingWidth = width - leftPadding;
-  const baseTextScale = DEFAULT_TEXT_ZOOM[display] / 100;
+  const rightPadding = insets.right;
+  const readingWidth = width - leftPadding - rightPadding;
   const textScale = zoomPercent / 100;
-  const textWidth = readingWidth / Math.min(textScale, baseTextScale);
-  const scrollHorizontally = textScale > baseTextScale;
-  const scaledTextWidth = scrollHorizontally ? textWidth * textScale : readingWidth;
+  const textWidth = readingWidth / textScale;
   const extraTextHeight = textHeight * (textScale - 1);
   const textTransform = {
     width: textWidth,
     marginBottom: extraTextHeight,
     transform: [
-      { translateX: (scaledTextWidth - textWidth) / 2 },
+      { translateX: (readingWidth - textWidth) / 2 },
       { translateY: extraTextHeight / 2 },
       { scale: textScale },
     ],
@@ -1485,23 +1483,13 @@ const handlePlayView = async () => {
     {!zoomInHeader && <View style={styles.textZoomRow}>{zoomControls}</View>}
 
  {/*********************CANTICI********************************************************* */}       
-    <View style={{ flex: 1, paddingLeft: leftPadding }}>
-        <ScrollView  style={{ height: "100%", marginTop : 5}}>
-        <View style={{ minHeight: '100%', paddingBottom: isWideDisplay ? 0 : 10 }}>
-          <ScrollView
-            horizontal
-            scrollEnabled={scrollHorizontally}
-            style={styles.textReader}
+    <View style={{ flex: 1, paddingLeft: leftPadding, paddingRight: rightPadding }}>
+        <ScrollView style={styles.textReader} contentContainerStyle={styles.textReaderContent}>
+          <Animated.View
+            ref={viewToSnapshotRef}
+            collapsable={false}
+            style={[globalStyles.contCanticoScroll, styles.textCapture]}
           >
-            <Animated.View
-              ref={viewToSnapshotRef}
-              collapsable={false}
-              style={[
-                globalStyles.contCanticoScroll,
-                { flex: 0, width: scaledTextWidth },
-              ]}
-            >
-              {/* Transforms keep lyrics and chords aligned. Reserve the scaled space for scrolling and sharing. */}
               <TouchableWithoutFeedback onPress={closeDropdown}>
                 <View
                   onLayout={event => setTextHeight(event.nativeEvent.layout.height)}
@@ -1531,9 +1519,7 @@ const handlePlayView = async () => {
                   />
                 </View>
               </TouchableWithoutFeedback>
-            </Animated.View>
-          </ScrollView>
-        </View>
+          </Animated.View>
         {playView && <View style={{ marginTop: 70 }}></View>}
         {playViewYT && <View style={{ marginTop: 170 }}></View>}
         {playViewYTIta && <View style={{ marginTop: 170 }}></View>}
@@ -1697,7 +1683,15 @@ const styles = StyleSheet.create({
       opacity: 0.35,
     },
     textReader: {
-      flexGrow: 0,
+      flex: 1,
+      marginTop: 5,
+    },
+    textReaderContent: {
+      paddingBottom: 16,
+    },
+    textCapture: {
+      flex: 0,
+      paddingBottom: 8,
     },
     leftColumn: {
       flex: 1, 
